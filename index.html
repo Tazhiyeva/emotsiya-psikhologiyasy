@@ -600,9 +600,21 @@ p.zy-q{font:500 16px/1.5 var(--f-ui);margin:0;color:var(--ink)}
 .e01-w{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:center}
 .e01-ctl{display:grid;gap:12px}
 .e01-ctl label{min-width:0!important;flex:none!important}
-.e01-diag{stroke-dasharray:3 4}
+.e01-picw{min-width:0}
+.e01-pic svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.e01-pic svg:active{cursor:grabbing}
+.e01-edge{stroke:var(--rule);stroke-width:1}
+.e01-floor{stroke:var(--rule);stroke-width:1;stroke-dasharray:3 4}
+.e01-ax{stroke-width:2.2;stroke-linecap:round}
+.e01-ax0{stroke:var(--accent)} .e01-ax1{stroke:var(--signal)} .e01-ax2{stroke:var(--ok)}
+.zy-t-cap.e01-l0{fill:var(--accent)} .zy-t-cap.e01-l1{fill:var(--signal)} .zy-t-cap.e01-l2{fill:var(--ok)}
+.e01-drop{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3}
+.e01-shadow{fill:var(--ink-3);opacity:.35}
+.e01-rot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:6px}
+.e01-rot .btn{min-height:44px;min-width:44px;padding:0 12px}
+.e01-rot .small{color:var(--ink-3)}
 .e01-path{fill:none;stroke:var(--ink-3);stroke-width:1.4;stroke-dasharray:5 4}
-.e01-dot{fill:var(--accent);stroke:var(--sheet);stroke-width:3;transition:cx .3s,cy .3s}
+.e01-dot{fill:var(--ink);stroke:var(--sheet);stroke-width:3}
 .e01-pre{display:flex;flex-wrap:wrap;gap:8px}
 .e01-pre .chip{font-size:13.5px;padding:8px 12px}
 @media (max-width:640px){
@@ -3168,9 +3180,9 @@ D.s01_wundt=host=>{
   const WA=["өте тыныш","тыныш","сәл тыныш","орташа","сәл қозған","қозған","қатты қозған"];
   const WT=["әбден жеңілдеген","жеңілдеген","сәл жеңілдеген","бейтарап","сәл ширыққан","ширыққан","қатты ширыққан"];
   const b=frame(host,"Эмоцияны үш өлшемге орналастыру","Маклаков, 16.1-сурет · Бабаев",`
-    <p class="small zy-m0">Жүгірткілерді жылжытып, бір эмоцияны сипаттаңыз. Нүкте Вундттың үш өлшемді кеңістігінде өз орнына жылжиды. Мысалдардағы мәндер шамамен алынған.</p>
+    <p class="small zy-m0">Жүгірткілерді жылжытып, бір эмоцияны сипаттаңыз. Нүкте Вундттың үш өлшемді кеңістігінде өз орнына жылжиды: әр ось — бір өлшем, текше — үш өлшемнің шегі. Мысалдардағы мәндер шамамен алынған.</p>
     <div class="e01-w">
-      <div class="zy-svg e01-pic"></div>
+      <div class="e01-picw"><div class="zy-svg e01-pic"></div><div class="e01-rot"><button type="button" class="btn ghost e01-rl" aria-label="Солға айналдыру">↺</button><span class="small">Суретті сүйреп айналдырыңыз</span><button type="button" class="btn ghost e01-rr" aria-label="Оңға айналдыру">↻</button><button type="button" class="btn ghost e01-rv">Бастапқы көрініс</button></div></div>
       <div class="e01-ctl">
         <label>Рахат — жайсыздық <output class="o0"></output><input type="range" min="-3" max="3" step="1" value="0" data-k="0" aria-label="Рахат — жайсыздық"></label>
         <label>Қозу — тынышталу <output class="o1"></output><input type="range" min="-3" max="3" step="1" value="0" data-k="1" aria-label="Қозу — тынышталу"></label>
@@ -3184,32 +3196,45 @@ D.s01_wundt=host=>{
   /* Ішкі мән: оң — рахат, қозу, ширығу. Жүгірткіде бұлар сол жақта тұр, сондықтан мәнді аударамыз. */
   const val=()=>R.map(r=>-(+r.value)||0);
   const setv=v=>{R.forEach((r,i)=>{r.value=-v[i]})};
-  const cx=180,cy=150,KX=43,KY=36,KD=31;
-  const pt=v=>[cx-v[0]*KX-v[2]*KD, cy-v[1]*KY+v[2]*KD];
+  /* 3D кеңістік: X — рахат(+)/жайсыздық(−), Y — қозу(+)/тынышталу(−), Z — ширығу(+)/жеңілдеу(−). Перспективалық проекция, сүйреп айналдыруға болады. */
+  const W=360,H=320,cx=180,cy=166,S=29,DIST=16;
+  let yaw=-0.62,pitch=0.38;
+  const prj=([x,y,z])=>{const c=Math.cos(yaw),s1=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const x1=x*c+z*s1, z1=-x*s1+z*c, y2=y*cp-z1*sp, z2=y*sp+z1*cp, f=DIST/(DIST-z2);
+    return [cx+x1*S*f, cy-y2*S*f, z2]};
+  const L=(p0,p1,cls)=>{const p=prj(p0),q=prj(p1);return `<line class="${cls}" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`};
+  const T=(p0,txt,cls)=>{const p=prj(p0);return `<text class="zy-t-cap ${cls}" x="${p[0].toFixed(1)}" y="${(p[1]+4).toFixed(1)}" text-anchor="middle">${txt}</text>`};
+  const CC=[-3,3], E=[];
+  CC.forEach(u=>CC.forEach(w=>{E.push([[-3,u,w],[3,u,w]],[[u,-3,w],[u,3,w]],[[u,w,-3],[u,w,3]])}));
   $(".e01-pre",b).innerHTML=P.map((p,i)=>`<button type="button" class="chip" data-i="${i}">${p.t}</button>`).join("");
   let note="";
-  const draw=()=>{
-    const v=val(), [x,y]=pt(v), x1=cx-v[0]*KX, x2=x1-v[2]*KD, y2=cy+v[2]*KD;
-    let s=`<svg viewBox="0 0 360 300" role="img" aria-label="Вундттың үш өлшемі және таңдалған эмоцияның орны">
-      <line class="zy-axis" x1="40" y1="${cy}" x2="320" y2="${cy}"/>
-      <line class="zy-axis" x1="${cx}" y1="30" x2="${cx}" y2="270"/>
-      <line class="zy-axis e01-diag" x1="${cx-110}" y1="${cy+110}" x2="${cx+110}" y2="${cy-110}"/>
-      <text class="zy-t-cap" x="44" y="${cy-8}">рахат</text>
-      <text class="zy-t-cap" x="316" y="${cy+18}" text-anchor="end">жайсыздық</text>
-      <text class="zy-t-cap" x="${cx+8}" y="34">қозу</text>
-      <text class="zy-t-cap" x="${cx+8}" y="276">тынышталу</text>
-      <text class="zy-t-cap" x="${cx-112}" y="${cy+126}" text-anchor="middle">ширығу</text>
-      <text class="zy-t-cap" x="${cx+112}" y="${cy-116}" text-anchor="middle">жеңілдеу</text>
-      <path class="e01-path" d="M${cx},${cy} L${x1},${cy} L${x2},${y2} L${x},${y}"/>
-      <circle class="e01-dot" cx="${x}" cy="${y}" r="9"/></svg>`;
+  const draw=(onlyPic)=>{
+    const v=val(), [x,y,z]=v, M=3.9;
+    let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Вундттың үш өлшемді кеңістігі және таңдалған эмоцияның орны">`;
+    s+=E.map(e=>L(e[0],e[1],"e01-edge")).join("");
+    s+=L([0,-3,-3],[0,-3,3],"e01-floor")+L([-3,-3,0],[3,-3,0],"e01-floor");
+    s+=L([-M,0,0],[M,0,0],"e01-ax e01-ax0")+L([0,-M,0],[0,M,0],"e01-ax e01-ax1")+L([0,0,-M],[0,0,M],"e01-ax e01-ax2");
+    s+=L([0,0,0],[x,0,0],"e01-path")+L([x,0,0],[x,0,z],"e01-path")+L([x,0,z],[x,y,z],"e01-path");
+    s+=L([x,y,z],[x,-3,z],"e01-drop");
+    const sh=prj([x,-3,z]); s+=`<ellipse class="e01-shadow" cx="${sh[0].toFixed(1)}" cy="${sh[1].toFixed(1)}" rx="9" ry="3.5"/>`;
+    s+=T([M+.55,0,0],"рахат","e01-l0")+T([-M-.55,0,0],"жайсыздық","e01-l0")+T([0,M+.45,0],"қозу","e01-l1")+T([0,-M-.5,0],"тынышталу","e01-l1")+T([0,0,M+.6],"ширығу","e01-l2")+T([0,0,-M-.6],"жеңілдеу","e01-l2");
+    const pt3=prj([x,y,z]); s+=`<circle class="e01-dot" cx="${pt3[0].toFixed(1)}" cy="${pt3[1].toFixed(1)}" r="9"/></svg>`;
     pic.innerHTML=s;
+    if(onlyPic===true)return;
     $(".o0",b).textContent=WP[v[0]+3]; $(".o1",b).textContent=WA[v[1]+3]; $(".o2",b).textContent=WT[v[2]+3];
     let best=null,bd=99;P.forEach(p=>{const d=Math.hypot(p.v[0]-v[0],p.v[1]-v[1],p.v[2]-v[2]);if(d<bd){bd=d;best=p}});
     const desc=`Сіз сипаттаған күй: <b>${WP[v[0]+3]}, ${WA[v[1]+3]}, ${WT[v[2]+3]}</b>.`;
     out.innerHTML=note||(desc+(v.every(x=>x===0)?" Үш өлшем де бейтарап: бұл — эмоция әлсіз не мүлде жоқ кездегі күй.":bd<=1.5?` Ең жақын мысал: <b>${best.t}</b>.`:" Дайын мысалдардың ешқайсысына дәл келмейді. Бұл күйге өзіңіз ат беріп көріңіз."));
     note="";
   };
-  R.forEach(r=>r.addEventListener("input",draw));
+  let drag=null;
+  pic.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch,mouse:e.pointerType==="mouse"};try{pic.setPointerCapture(e.pointerId)}catch(_){}});
+  pic.addEventListener("pointermove",e=>{if(!drag)return;yaw=drag.yaw+(e.clientX-drag.x)*0.012;if(drag.mouse)pitch=Math.max(-0.2,Math.min(1.2,drag.pitch+(e.clientY-drag.y)*0.01));draw(true)});
+  const stop=()=>{drag=null};pic.addEventListener("pointerup",stop);pic.addEventListener("pointercancel",stop);
+  $(".e01-rl",b).addEventListener("click",()=>{yaw-=0.35;draw(true)});
+  $(".e01-rr",b).addEventListener("click",()=>{yaw+=0.35;draw(true)});
+  $(".e01-rv",b).addEventListener("click",()=>{yaw=-0.62;pitch=0.38;draw(true)});
+  R.forEach(r=>r.addEventListener("input",()=>draw()));
   $$(".e01-pre .chip",b).forEach(c=>c.addEventListener("click",()=>{setv(P[+c.dataset.i].v);draw()}));
   $(".e01-zero",b).addEventListener("click",()=>{setv([0,0,0]);draw()});
   $(".e01-dur",b).addEventListener("click",()=>{setv([-3,3,3]);
@@ -3219,6 +3244,7 @@ D.s01_wundt=host=>{
 };
 
 }
+
 
 /* ===================== s02 · Эмоцияның қызметтері ===================== */
 {
